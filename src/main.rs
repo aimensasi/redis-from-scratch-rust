@@ -3,12 +3,19 @@ use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use codecrafters_redis::parser::{ParseError, parse_command};
 
 #[derive(Clone)]
+struct Data {
+	value: String,
+	expires: Option<Instant>,
+}
+
+#[derive(Clone)]
 struct Store {
-	data: Arc<Mutex<HashMap<String, String>>>,
+	data: Arc<Mutex<HashMap<String, Data>>>,
 }
 
 impl Store {
@@ -18,13 +25,18 @@ impl Store {
 		}
 	}
 
-	fn set(&self, key: String, value: String) {
+	fn set(&self, key: String, value: String, expires: Option<Instant>) {
 		let mut data = self.data.lock().unwrap();
 
-		data.insert(key, value);
+		let data_obj = Data {
+			value: value,
+			expires: expires,
+		};
+
+		data.insert(key, data_obj);
 	}
 
-	fn get(&self, key: &str) -> Option<String> {
+	fn get(&self, key: &str) -> Option<Data> {
 		let data = self.data.lock().unwrap();
 
 		return data.get(key).cloned();
@@ -115,7 +127,34 @@ fn handle_set_command(mut stream: &TcpStream, store: &Store, args: Vec<&str>) ->
 		return Ok(());
 	};
 
-	store.set(key.to_string(), value.to_string());
+	let mut expires = None;
+
+	if let Some(arg) = args.get(3) {
+		let command = arg.to_uppercase();
+		let Some(command_val) = args.get(4) else {
+			stream
+				.write_all(format!("-ERR Missing value argument for command {}\r\n", command).as_bytes())?;
+			return Ok(());
+		};
+
+		let Ok(value_int) = command_val.parse::<u64>() else {
+			stream.write_all(
+				format!("-ERR invalid expire time in 'set' command {}\r\n", command).as_bytes(),
+			)?;
+			return Ok(());
+		};
+
+		match command.as_str() {
+			"EX" => expires = Some(Instant::now() + Duration::from_millis(value_int * 1_000)),
+			"PX" => expires = Some(Instant::now() + Duration::from_millis(value_int)),
+			_ => {
+				stream.write_all(format!("-ERR Unsupported Command {}\r\n", command).as_bytes())?
+				return Ok(());
+			},
+		}
+	}
+
+	store.set(key.to_string(), value.to_string(), expires);
 
 	stream.write_all(b"+OK\r\n")?;
 
@@ -129,7 +168,20 @@ fn handle_get_command(mut stream: &TcpStream, store: &Store, args: Vec<&str>) ->
 	};
 
 	match store.get(key) {
-		Some(value) => stream.write_all(format!("${}\r\n{}\r\n", value.len(), value).as_bytes())?,
+		Some(data) => {
+			let value = data.value;
+			match data.expires {
+				Some(expires) => {
+					if Instant::now() >= expires {
+						stream.write_all(b"$-1\r\n")?;
+						return Ok(());
+					}
+				}
+				_ => {}
+			}
+
+			stream.write_all(format!("${}\r\n{}\r\n", value.len(), value).as_bytes())?
+		}
 		None => stream.write_all(b"$-1\r\n")?,
 	};
 
