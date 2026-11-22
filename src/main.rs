@@ -148,9 +148,9 @@ fn handle_set_command(mut stream: &TcpStream, store: &Store, args: Vec<&str>) ->
 			"EX" => expires = Some(Instant::now() + Duration::from_millis(value_int * 1_000)),
 			"PX" => expires = Some(Instant::now() + Duration::from_millis(value_int)),
 			_ => {
-				stream.write_all(format!("-ERR Unsupported Command {}\r\n", command).as_bytes())?
+				stream.write_all(format!("-ERR Unsupported Command {}\r\n", command).as_bytes())?;
 				return Ok(());
-			},
+			}
 		}
 	}
 
