@@ -37,9 +37,18 @@ impl Store {
 	}
 
 	fn get(&self, key: &str) -> Option<Data> {
-		let data = self.data.lock().unwrap();
+		let mut data = self.data.lock().unwrap();
+		let value = data.get(key).cloned()?;
 
-		return data.get(key).cloned();
+		if value
+			.expires
+			.is_some_and(|deadline| Instant::now() >= deadline)
+		{
+			data.remove(key);
+			return None;
+		}
+
+		return Some(value);
 	}
 }
 
@@ -145,7 +154,7 @@ fn handle_set_command(mut stream: &TcpStream, store: &Store, args: Vec<&str>) ->
 		};
 
 		match command.as_str() {
-			"EX" => expires = Some(Instant::now() + Duration::from_millis(value_int * 1_000)),
+			"EX" => expires = Some(Instant::now() + Duration::from_secs(value_int)),
 			"PX" => expires = Some(Instant::now() + Duration::from_millis(value_int)),
 			_ => {
 				stream.write_all(format!("-ERR Unsupported Command {}\r\n", command).as_bytes())?;
@@ -169,18 +178,7 @@ fn handle_get_command(mut stream: &TcpStream, store: &Store, args: Vec<&str>) ->
 
 	match store.get(key) {
 		Some(data) => {
-			let value = data.value;
-			match data.expires {
-				Some(expires) => {
-					if Instant::now() >= expires {
-						stream.write_all(b"$-1\r\n")?;
-						return Ok(());
-					}
-				}
-				_ => {}
-			}
-
-			stream.write_all(format!("${}\r\n{}\r\n", value.len(), value).as_bytes())?
+			stream.write_all(format!("${}\r\n{}\r\n", data.value.len(), data.value).as_bytes())?
 		}
 		None => stream.write_all(b"$-1\r\n")?,
 	};
