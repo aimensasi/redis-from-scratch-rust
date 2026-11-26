@@ -1,4 +1,4 @@
-use codecrafters_redis::parser::{ParseError, parse_bulk_string};
+use codecrafters_redis::resp::parser::{ParseError, parse_bulk_string};
 
 fn complete_bulk_string(input: &[u8], expected_value: &str, expected_position: usize) {
 	let (value, next_position) = parse_bulk_string(input, 1).unwrap();

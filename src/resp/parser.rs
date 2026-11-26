@@ -1,13 +1,21 @@
 use std::str::FromStr;
 
 #[derive(Debug, PartialEq)]
+pub struct Parsed<'a> {
+	pub args: Vec<&'a str>,
+	pub used: usize,
+}
+
+#[derive(Debug, PartialEq)]
 pub enum ParseError {
 	InComplete,
 	Invalid(String),
 }
 
-pub fn parse_command(bag: &[u8]) -> Result<(Vec<&str>, usize), ParseError> {
-	let first_item = bag[0];
+pub fn parse_command(bag: &[u8]) -> Result<Parsed<'_>, ParseError> {
+	let Some(&first_item) = bag.get(0) else {
+		return Err(ParseError::InComplete);
+	};
 
 	if first_item != b'*' {
 		return Err(ParseError::Invalid(format!(
@@ -20,7 +28,7 @@ pub fn parse_command(bag: &[u8]) -> Result<(Vec<&str>, usize), ParseError> {
 }
 
 // 2\r\n$4\r\nECHO\r\n$3\r\nhey\r\n
-pub fn parse_array(bag: &[u8], position: usize) -> Result<(Vec<&str>, usize), ParseError> {
+pub fn parse_array(bag: &[u8], position: usize) -> Result<Parsed<'_>, ParseError> {
 	let (length, content_start) = parse_number::<usize>(bag, position)?;
 	let mut items: Vec<&str> = Vec::new();
 
@@ -43,7 +51,10 @@ pub fn parse_array(bag: &[u8], position: usize) -> Result<(Vec<&str>, usize), Pa
 	}
 
 	println!("Result {:?}", items);
-	return Ok((items, start));
+	return Ok(Parsed {
+		args: items,
+		used: start,
+	});
 }
 
 pub fn parse_bulk_string(bag: &[u8], position: usize) -> Result<(&str, usize), ParseError> {

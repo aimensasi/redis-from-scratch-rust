@@ -2,22 +2,15 @@
 
 Things that work well enough to pass the stages so far, but aren't correct yet.
 
-## Connection loop (`src/main.rs`)
+## Server (`src/server.rs`)
 
-- **Empty array crashes the connection's thread.** `*0\r\n` parses as a valid,
-  empty command, then `list[0]` panics. Use `list.first()` and ignore an empty
-  command, which is what real Redis does.
-- **Pipelined commands don't get replies.** Only one command is parsed per
-  read. If a client sends two commands in one burst, the second stays in the
-  bag until the client sends something else. After draining a command, keep
-  parsing until the parser returns `InComplete`, and only then read again.
+- **No limit on connections.** Every client gets its own thread, with no
+  upper bound. Enough clients at once would exhaust memory or the OS thread
+  limit. A cap on concurrent connections (for example a counter shared
+  between threads, built from `Mutex` and `Condvar`) would fix it.
 
-## Parser (`src/parser.rs`)
+## Parser (`src/resp/parser.rs`)
 
-- **`bag[0]` in `parse_command` can panic.** Safe today because the bag always
-  has new bytes when it's called. It will panic once the pipelining loop above
-  exists, since the bag can be empty after a drain. Use `bag.get(0)` and return
-  `InComplete` for `None`.
 - **Bulk strings must be valid UTF-8.** Real bulk strings can hold any bytes,
   like an image. Returning `&[u8]` instead of `&str` would fix it.
 - **No size limits.** A huge length like `$99999999999999999999` can overflow
@@ -28,5 +21,15 @@ Things that work well enough to pass the stages so far, but aren't correct yet.
   number ..." include the client's input, and they're sent back inside a
   `-ERR` simple string, which can't contain `\r\n`. Keep client bytes out of
   the messages, or strip `\r` and `\n` from them.
-- **Parser helpers are `pub` only for the tests.** Switch them to `pub(crate)`
-  when the parser is split into a module folder.
+- **Parser helpers are `pub` only for the tests.** The tests live in `tests/`,
+  which can only reach `pub` items. Switching the helpers to `pub(crate)` would
+  mean moving those tests inside the `resp` module.
+
+## Fixed
+
+- Empty array crashing the connection's thread: `Command::run` handles a
+  command with no arguments.
+- Pipelined commands not getting replies: `read_command` checks the bag for a
+  complete command before reading again.
+- `bag[0]` panicking in `parse_command`: an empty bag is treated as
+  incomplete.

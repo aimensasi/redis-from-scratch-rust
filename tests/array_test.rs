@@ -1,9 +1,9 @@
-use codecrafters_redis::parser::{ParseError, parse_array};
+use codecrafters_redis::resp::parser::{ParseError, parse_array};
 
 fn complete_array(input: &[u8], expected_items: &[&str], expected_position: usize) {
-	let (items, next_position) = parse_array(input, 1).unwrap();
-	assert_eq!(items, expected_items);
-	assert_eq!(next_position, expected_position);
+	let parsed = parse_array(input, 1).unwrap();
+	assert_eq!(parsed.args, expected_items);
+	assert_eq!(parsed.used, expected_position);
 }
 
 fn incomplete_array(input: &[u8]) {
