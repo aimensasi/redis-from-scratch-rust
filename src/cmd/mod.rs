@@ -1,5 +1,5 @@
 use crate::{
-	cmd::{echo::Echo, get::Get, ping::Ping, set::Set},
+	cmd::{echo::Echo, get::Get, ping::Ping, rpush::RPush, set::Set},
 	resp::encoder::Reply,
 	store::Store,
 };
@@ -7,6 +7,7 @@ use crate::{
 mod echo;
 mod get;
 mod ping;
+mod rpush;
 mod set;
 
 pub struct Command;
@@ -15,7 +16,7 @@ impl Command {
 	pub fn run(store: &Store, args: Vec<String>) -> Reply {
 		let mut iter_args = args.into_iter();
 		let Some(arg) = iter_args.next() else {
-			return Reply::Error("invalid command".into());
+			return Reply::err("invalid command");
 		};
 		let command = arg.to_lowercase();
 
@@ -24,7 +25,8 @@ impl Command {
 			"echo" => Echo::run(&mut iter_args),
 			"set" => Set::run(store, &mut iter_args),
 			"get" => Get::run(store, &mut iter_args),
-			_ => Reply::Error(format!("unknown command {}", command)),
+			"rpush" => RPush::run(store, &mut iter_args),
+			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}
 }

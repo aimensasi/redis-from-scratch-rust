@@ -47,7 +47,7 @@ fn handle_connection(mut connection: Connection, store: Store) -> io::Result<()>
 			Err(e) => {
 				match e {
 					ConnectionError::Invalid(e) => {
-						connection.reply(&Reply::Error(format!("Invalid command {}", e)))?
+						connection.reply(&Reply::err(format!("Invalid command {}", e)))?
 					}
 					ConnectionError::Io(e) => {
 						return Err(e);

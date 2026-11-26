@@ -3,14 +3,17 @@ use std::{
 	vec::IntoIter,
 };
 
-use crate::{resp::encoder::Reply, store::Store};
+use crate::{
+	resp::encoder::Reply,
+	store::{Store, Value},
+};
 
 pub struct Set;
 
 impl Set {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
 		let (Some(key), Some(value)) = (args.next(), args.next()) else {
-			return Reply::Error("wrong number of arguments for 'set' command".into());
+			return Reply::err("wrong number of arguments for 'set' command");
 		};
 
 		let expiry = match Set::get_expiry_time(args) {
@@ -18,7 +21,7 @@ impl Set {
 			Err(e) => return e,
 		};
 
-		store.set(key, value, expiry);
+		store.set(key, Value::String(value), expiry);
 		Reply::Simple("OK".into())
 	}
 
@@ -29,18 +32,16 @@ impl Set {
 				let expiry_cmd = unit.to_lowercase();
 
 				let Ok(expiry_time) = time.parse::<u64>() else {
-					return Err(Reply::Error("invalid expire time in 'set' command ".into()));
+					return Err(Reply::err("invalid expire time in 'set' command "));
 				};
 
 				match expiry_cmd.as_str() {
 					"px" => Ok(Some(Instant::now() + Duration::from_millis(expiry_time))),
 					"ex" => Ok(Some(Instant::now() + Duration::from_secs(expiry_time))),
-					_ => Err(Reply::Error("invalid time format for set command".into())),
+					_ => Err(Reply::err("invalid time format for set command")),
 				}
 			}
-			(Some(_), None) => Err(Reply::Error(
-				"wrong number of arguments for 'set' command".into(),
-			)),
+			(Some(_), None) => Err(Reply::err("wrong number of arguments for 'set' command")),
 		}
 	}
 }

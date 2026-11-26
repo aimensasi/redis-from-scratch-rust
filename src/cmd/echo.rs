@@ -7,7 +7,7 @@ pub struct Echo;
 impl Echo {
 	pub fn run(args: &mut IntoIter<String>) -> Reply {
 		let Some(arg) = args.next() else {
-			return Reply::Error("wrong number of arguments for 'echo' command".into());
+			return Reply::err("wrong number of arguments for 'echo' command");
 		};
 
 		Reply::Bulk(arg)

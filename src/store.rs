@@ -3,8 +3,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 #[derive(Clone)]
+pub enum Value {
+	String(String),
+	List(Vec<String>),
+}
+
+#[derive(Clone)]
 struct Data {
-	value: String,
+	value: Value,
 	expires: Option<Instant>,
 }
 
@@ -18,7 +24,7 @@ impl Store {
 		Self::default()
 	}
 
-	pub fn set(&self, key: String, value: String, expires: Option<Instant>) {
+	pub fn set(&self, key: String, value: Value, expires: Option<Instant>) {
 		let mut data = self.data.lock().unwrap();
 
 		let data_obj = Data { value, expires };
@@ -26,7 +32,7 @@ impl Store {
 		data.insert(key, data_obj);
 	}
 
-	pub fn get(&self, key: &str) -> Option<String> {
+	pub fn get(&self, key: &str) -> Option<Value> {
 		let mut data = self.data.lock().unwrap();
 		let value = data.get(key).cloned()?;
 
