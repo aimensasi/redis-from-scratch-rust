@@ -1,8 +1,8 @@
 use std::vec::IntoIter;
 
 use crate::{
-	resp::encoder::Reply,
-	store::{Store, Value},
+	resp::encoder::{ErrKind, Reply},
+	store::Store,
 };
 
 pub struct RPush;
@@ -13,10 +13,9 @@ impl RPush {
 			return Reply::err("wrong number of arguments for 'rpush' command");
 		};
 
-		let list = vec![value];
-		let len = list.len();
-
-		store.set(key, Value::List(list), None);
-		Reply::Int(len)
+		match store.rpush(key, value) {
+			Some(len) => Reply::Int(len),
+			None => Reply::Error(ErrKind::WrongType, "key is not a list".into()),
+		}
 	}
 }

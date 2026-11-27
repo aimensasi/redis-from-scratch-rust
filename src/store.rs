@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use crate::store::Value::List;
+
 #[derive(Clone)]
 pub enum Value {
 	String(String),
@@ -45,5 +47,28 @@ impl Store {
 		}
 
 		Some(value.value)
+	}
+
+	pub fn rpush(&self, key: String, value: String) -> Option<usize> {
+		let mut data = self.data.lock().unwrap();
+
+		let Some(list) = data.get_mut(key.as_str()) else {
+			data.insert(
+				key,
+				Data {
+					value: List(vec![value]),
+					expires: None,
+				},
+			);
+			return Some(1);
+		};
+
+		match &mut list.value {
+			Value::List(items) => {
+				items.push(value);
+				Some(items.len())
+			}
+			_ => None,
+		}
 	}
 }
