@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use std::vec::IntoIter;
 
 use crate::store::Value::List;
 
@@ -49,26 +50,19 @@ impl Store {
 		Some(value.value)
 	}
 
-	pub fn rpush(&self, key: String, value: String) -> Option<usize> {
+	pub fn rpush(&self, key: String, values: Vec<String>) -> Option<usize> {
 		let mut data = self.data.lock().unwrap();
 
-		let Some(list) = data.get_mut(key.as_str()) else {
-			data.insert(
-				key,
-				Data {
-					value: List(vec![value]),
-					expires: None,
-				},
-			);
-			return Some(1);
+		let entry = data.entry(key).or_insert_with(|| Data {
+			value: Value::List(Vec::new()),
+			expires: None,
+		});
+
+		let Value::List(items) = &mut entry.value else {
+			return None;
 		};
 
-		match &mut list.value {
-			Value::List(items) => {
-				items.push(value);
-				Some(items.len())
-			}
-			_ => None,
-		}
+		items.extend(values);
+		Some(items.len())
 	}
 }
