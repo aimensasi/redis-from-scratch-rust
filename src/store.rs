@@ -1,9 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use std::vec::IntoIter;
-
-use crate::store::Value::List;
 
 #[derive(Clone)]
 pub enum Value {
@@ -64,5 +61,27 @@ impl Store {
 
 		items.extend(values);
 		Some(items.len())
+	}
+
+	pub fn list_size(&self, key: &str) -> Option<usize> {
+		let data = self.data.lock().unwrap();
+		let map = data.get(key)?;
+
+		let Value::List(items) = &map.value else {
+			return None;
+		};
+
+		Some(items.len())
+	}
+
+	pub fn read_list<R>(&self, key: &str, work: impl FnOnce(&[String]) -> R) -> Option<R> {
+		let data = self.data.lock().unwrap();
+		let map = data.get(key)?;
+
+		let Value::List(items) = &map.value else {
+			return None;
+		};
+
+		Some(work(items))
 	}
 }

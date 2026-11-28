@@ -9,6 +9,7 @@ pub enum Reply {
 	Error(ErrKind, String),
 	Int(usize),
 	Bulk(String),
+	Array(Vec<Reply>),
 	Null,
 }
 
@@ -23,7 +24,18 @@ impl Reply {
 			Reply::Int(r) => format!(":{}\r\n", r).into_bytes(),
 			Reply::Bulk(r) => format!("${}\r\n{}\r\n", r.len(), r).into_bytes(),
 			Reply::Error(kind, r) => format!("-{:?} {}\r\n", kind, r).into_bytes(),
+			Reply::Array(list) => self.encode_array(list),
 			Reply::Null => b"$-1\r\n".to_vec(),
 		}
+	}
+
+	fn encode_array(&self, list: &Vec<Reply>) -> Vec<u8> {
+		let mut result: Vec<u8> = Vec::from(format!("*{}\r\n", list.len()));
+
+		for item in list {
+			result.extend(item.encode())
+		}
+
+		result
 	}
 }

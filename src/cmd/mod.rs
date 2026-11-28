@@ -1,11 +1,12 @@
 use crate::{
-	cmd::{echo::Echo, get::Get, ping::Ping, rpush::RPush, set::Set},
+	cmd::{echo::Echo, get::Get, lrange::LRange, ping::Ping, rpush::RPush, set::Set},
 	resp::encoder::Reply,
 	store::Store,
 };
 
 mod echo;
 mod get;
+mod lrange;
 mod ping;
 mod rpush;
 mod set;
@@ -26,6 +27,7 @@ impl Command {
 			"set" => Set::run(store, &mut iter_args),
 			"get" => Get::run(store, &mut iter_args),
 			"rpush" => RPush::run(store, &mut iter_args),
+			"lrange" => LRange::run(store, &mut iter_args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}
