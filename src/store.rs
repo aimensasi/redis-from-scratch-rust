@@ -89,7 +89,15 @@ impl Store {
 		work: impl FnOnce(&mut VecDeque<Box<str>>) -> R,
 	) -> Option<R> {
 		let mut data = self.data.lock().unwrap();
+		let entry = data.get_mut(key)?;
 
-		data.get_mut(key)?.value.as_list_mut().map(work)
+		let items = entry.value.as_list_mut()?;
+		let result = work(items);
+
+		if items.is_empty() {
+			data.remove(key);
+		}
+
+		Some(result)
 	}
 }
