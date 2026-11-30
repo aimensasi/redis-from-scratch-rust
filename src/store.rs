@@ -1,11 +1,27 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 #[derive(Clone)]
 pub enum Value {
 	String(String),
-	List(Vec<String>),
+	List(VecDeque<Box<str>>),
+}
+
+impl Value {
+	fn as_list(&self) -> Option<&VecDeque<Box<str>>> {
+		match self {
+			Value::List(value) => Some(value),
+			_ => None,
+		}
+	}
+
+	fn as_list_mut(&mut self) -> Option<&mut VecDeque<Box<str>>> {
+		match self {
+			Value::List(value) => Some(value),
+			_ => None,
+		}
+	}
 }
 
 #[derive(Clone)]
@@ -47,41 +63,33 @@ impl Store {
 		Some(value.value)
 	}
 
-	pub fn rpush(&self, key: String, values: Vec<String>) -> Option<usize> {
-		let mut data = self.data.lock().unwrap();
+	pub fn list<R>(&self, key: &str, work: impl FnOnce(&VecDeque<Box<str>>) -> R) -> Option<R> {
+		let data = self.data.lock().unwrap();
 
+		data.get(key)?.value.as_list().map(work)
+	}
+
+	pub fn list_mut_or_default<R>(
+		&self,
+		key: String,
+		work: impl FnOnce(&mut VecDeque<Box<str>>) -> R,
+	) -> Option<R> {
+		let mut data = self.data.lock().unwrap();
 		let entry = data.entry(key).or_insert_with(|| Data {
-			value: Value::List(Vec::new()),
+			value: Value::List(VecDeque::new()),
 			expires: None,
 		});
 
-		let Value::List(items) = &mut entry.value else {
-			return None;
-		};
-
-		items.extend(values);
-		Some(items.len())
+		entry.value.as_list_mut().map(work)
 	}
 
-	pub fn list_size(&self, key: &str) -> Option<usize> {
-		let data = self.data.lock().unwrap();
-		let map = data.get(key)?;
+	pub fn list_mut<R>(
+		&self,
+		key: &str,
+		work: impl FnOnce(&mut VecDeque<Box<str>>) -> R,
+	) -> Option<R> {
+		let mut data = self.data.lock().unwrap();
 
-		let Value::List(items) = &map.value else {
-			return None;
-		};
-
-		Some(items.len())
-	}
-
-	pub fn read_list<R>(&self, key: &str, work: impl FnOnce(&[String]) -> R) -> Option<R> {
-		let data = self.data.lock().unwrap();
-		let map = data.get(key)?;
-
-		let Value::List(items) = &map.value else {
-			return None;
-		};
-
-		Some(work(items))
+		data.get_mut(key)?.value.as_list_mut().map(work)
 	}
 }
