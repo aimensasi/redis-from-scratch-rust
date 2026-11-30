@@ -15,6 +15,7 @@ use crate::{
 mod echo;
 mod get;
 mod len;
+mod lpop;
 mod lrange;
 mod ping;
 mod push;
@@ -39,6 +40,7 @@ impl Command {
 			"lpush" => Push::run(store, &mut args, PushSide::Left),
 			"lrange" => LRange::run(store, &mut args),
 			"llen" => Len::run(store, &mut args),
+			"lpop" => LPop::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}
