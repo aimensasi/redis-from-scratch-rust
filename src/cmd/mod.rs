@@ -3,6 +3,7 @@ use crate::{
 		echo::Echo,
 		get::Get,
 		len::Len,
+		lpop::LPop,
 		lrange::LRange,
 		ping::Ping,
 		push::{Push, PushSide},
