@@ -2,6 +2,7 @@ use crate::{
 	cmd::{
 		echo::Echo,
 		get::Get,
+		len::Len,
 		lrange::LRange,
 		ping::Ping,
 		push::{Push, PushSide},
@@ -13,6 +14,7 @@ use crate::{
 
 mod echo;
 mod get;
+mod len;
 mod lrange;
 mod ping;
 mod push;
@@ -22,20 +24,21 @@ pub struct Command;
 
 impl Command {
 	pub fn run(store: &Store, args: Vec<String>) -> Reply {
-		let mut iter_args = args.into_iter();
-		let Some(arg) = iter_args.next() else {
+		let mut args = args.into_iter();
+		let Some(arg) = args.next() else {
 			return Reply::err("invalid command");
 		};
 		let command = arg.to_lowercase();
 
 		match command.as_str() {
 			"ping" => Ping::run(),
-			"echo" => Echo::run(&mut iter_args),
-			"set" => Set::run(store, &mut iter_args),
-			"get" => Get::run(store, &mut iter_args),
-			"rpush" => Push::run(store, &mut iter_args, PushSide::Right),
-			"lpush" => Push::run(store, &mut iter_args, PushSide::Left),
-			"lrange" => LRange::run(store, &mut iter_args),
+			"echo" => Echo::run(&mut args),
+			"set" => Set::run(store, &mut args),
+			"get" => Get::run(store, &mut args),
+			"rpush" => Push::run(store, &mut args, PushSide::Right),
+			"lpush" => Push::run(store, &mut args, PushSide::Left),
+			"lrange" => LRange::run(store, &mut args),
+			"llen" => Len::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}
