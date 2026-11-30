@@ -13,26 +13,20 @@ pub enum PushSide {
 pub struct Push;
 
 impl Push {
-	pub fn run(store: &Store, args: &mut IntoIter<String>, direction: PushSide) -> Reply {
+	pub fn run(store: &Store, args: &mut IntoIter<String>, side: PushSide) -> Reply {
 		let Some(key) = args.next() else {
-			return Reply::err(format!(
-				"wrong number of arguments for '{}' command",
-				direction,
-			));
+			return Reply::err(format!("wrong number of arguments for '{}' command", side,));
 		};
 
 		let values: Vec<String> = args.collect();
 
 		if values.is_empty() {
-			return Reply::err(format!(
-				"wrong number of arguments for '{}' command",
-				direction,
-			));
+			return Reply::err(format!("wrong number of arguments for '{}' command", side,));
 		}
 
 		store
 			.list_mut_or_default(key, |items| {
-				match direction {
+				match side {
 					PushSide::Left => {
 						items.reserve(values.len());
 						values
