@@ -3,10 +3,7 @@ use std::{
 	vec::IntoIter,
 };
 
-use crate::{
-	resp::encoder::Reply,
-	store::{Store, Value},
-};
+use crate::{resp::encoder::Reply, store::Store};
 
 pub struct Set;
 
@@ -21,7 +18,7 @@ impl Set {
 			Err(e) => return e,
 		};
 
-		store.set(key, Value::String(value), expiry);
+		store.set(key, value, expiry);
 		Reply::Simple("OK".into())
 	}
 

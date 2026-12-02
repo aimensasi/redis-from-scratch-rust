@@ -1,9 +1,6 @@
 use std::vec::IntoIter;
 
-use crate::{
-	resp::encoder::{ErrKind, Reply},
-	store::{Store, Value},
-};
+use crate::{resp::encoder::Reply, store::Store};
 
 pub struct Get;
 
@@ -14,8 +11,7 @@ impl Get {
 		};
 
 		match store.get(key.as_str()) {
-			Some(Value::String(value)) => Reply::Bulk(value),
-			Some(_) => Reply::Error(ErrKind::WrongType, "Operation against a key...".into()),
+			Some(value) => Reply::Bulk(value),
 			None => Reply::Null,
 		}
 	}

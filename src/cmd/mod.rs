@@ -1,5 +1,6 @@
 use crate::{
 	cmd::{
+		blpop::BlPop,
 		echo::Echo,
 		get::Get,
 		len::Len,
@@ -13,6 +14,7 @@ use crate::{
 	store::Store,
 };
 
+mod blpop;
 mod echo;
 mod get;
 mod len;
@@ -42,6 +44,7 @@ impl Command {
 			"lrange" => LRange::run(store, &mut args),
 			"llen" => Len::run(store, &mut args),
 			"lpop" => LPop::run(store, &mut args),
+			"blpop" => BlPop::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}

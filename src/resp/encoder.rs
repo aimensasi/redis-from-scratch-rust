@@ -10,6 +10,7 @@ pub enum Reply {
 	Int(usize),
 	Bulk(String),
 	Array(Vec<Reply>),
+	NullArray,
 	Null,
 }
 
@@ -25,6 +26,7 @@ impl Reply {
 			Reply::Bulk(r) => format!("${}\r\n{}\r\n", r.len(), r).into_bytes(),
 			Reply::Error(kind, r) => format!("-{:?} {}\r\n", kind, r).into_bytes(),
 			Reply::Array(list) => self.encode_array(list),
+			Reply::NullArray => b"*-1\r\n".to_vec(),
 			Reply::Null => b"$-1\r\n".to_vec(),
 		}
 	}
