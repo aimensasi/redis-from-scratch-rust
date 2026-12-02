@@ -13,23 +13,28 @@ impl BlPop {
 			return Reply::err("wrong number of arguments for 'blpop' command");
 		};
 
-		let Ok(timeout) = args.next().map(|val| val.parse::<f64>()).transpose() else {
+		let Ok(timeout) = args
+			.next()
+			.map_or_else(|| Ok(0.0), |val| val.parse::<f64>())
+		else {
 			return Reply::err("wrong type for timeout splited to 'blpop' command");
 		};
 
-		match store.pop_front_or_wait(key.clone()) {
-			QueueStatus::Ready(value) => Reply::Array(vec![Reply::Bulk(key), Reply::Bulk(value)]),
-			QueueStatus::Waiting(receiver) => match timeout {
-				Some(timeout) => match receiver.recv_timeout(Duration::from_secs_f64(timeout)) {
-					Ok(value) => Reply::Array(vec![Reply::Bulk(key), Reply::Bulk(value)]),
-					Err(_) => Reply::NullArray,
-				},
-				None => match receiver.recv() {
-					Ok(value) => Reply::Array(vec![Reply::Bulk(key), Reply::Bulk(value)]),
-					Err(_) => Reply::NullArray,
-				},
-			},
-			_ => Reply::NullArray,
+		let reply = match store.pop_front_or_wait(key.clone()) {
+			QueueStatus::Ready(value) => Some(value),
+			QueueStatus::Waiting(receiver) => {
+				if timeout > 0.0 {
+					receiver.recv_timeout(Duration::from_secs_f64(timeout)).ok()
+				} else {
+					receiver.recv().ok()
+				}
+			}
+			_ => None,
+		};
+
+		match reply {
+			Some(value) => Reply::Array(vec![Reply::Bulk(key), Reply::Bulk(value)]),
+			None => Reply::NullArray,
 		}
 	}
 }
