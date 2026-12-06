@@ -1,3 +1,5 @@
+use std::fmt;
+
 #[derive(Debug)]
 pub enum ErrKind {
 	Err,
@@ -24,7 +26,7 @@ impl Reply {
 			Reply::Simple(r) => format!("+{}\r\n", r).into_bytes(),
 			Reply::Int(r) => format!(":{}\r\n", r).into_bytes(),
 			Reply::Bulk(r) => format!("${}\r\n{}\r\n", r.len(), r).into_bytes(),
-			Reply::Error(kind, r) => format!("-{:?} {}\r\n", kind, r).into_bytes(),
+			Reply::Error(kind, r) => format!("-{} {}\r\n", kind, r).into_bytes(),
 			Reply::Array(list) => self.encode_array(list),
 			Reply::NullArray => b"*-1\r\n".to_vec(),
 			Reply::Null => b"$-1\r\n".to_vec(),
@@ -39,5 +41,14 @@ impl Reply {
 		}
 
 		result
+	}
+}
+
+impl fmt::Display for ErrKind {
+	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+		match self {
+			ErrKind::Err => f.write_str("ERR"),
+			ErrKind::WrongType => f.write_str("WRONGTYPE"),
+		}
 	}
 }

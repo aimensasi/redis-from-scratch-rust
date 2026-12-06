@@ -9,6 +9,8 @@ use crate::{
 		ping::Ping,
 		push::{Push, PushSide},
 		set::Set,
+		type_cmd::TypeCmd,
+		xadd::Xadd,
 	},
 	resp::encoder::Reply,
 	store::Store,
@@ -23,6 +25,8 @@ mod lrange;
 mod ping;
 mod push;
 mod set;
+mod type_cmd;
+mod xadd;
 
 pub struct Command;
 
@@ -45,6 +49,8 @@ impl Command {
 			"llen" => Len::run(store, &mut args),
 			"lpop" => LPop::run(store, &mut args),
 			"blpop" => BlPop::run(store, &mut args),
+			"type" => TypeCmd::run(store, &mut args),
+			"xadd" => Xadd::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}

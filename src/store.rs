@@ -3,6 +3,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
+use crate::stream::Stream;
+
 #[derive(Clone, Default)]
 pub struct Store {
 	shared: Arc<Shared>,
@@ -106,6 +108,39 @@ impl Store {
 
 		QueueStatus::Waiting(receiver)
 	}
+
+	pub fn get_stored_type(&self, key: &str) -> Option<String> {
+		let mut state = self.aquire_state_lock();
+		let entry = state.entries.get(key)?;
+
+		let expires_at = entry.expires_at;
+
+		if expires_at.is_some_and(|deadline| Instant::now() >= deadline) {
+			state.entries.remove(key);
+			return None;
+		}
+
+		match entry.value {
+			EntryValue::String(_) => Some("string".into()),
+			EntryValue::List(_) => Some("list".into()),
+			EntryValue::Stream(_) => Some("stream".into()),
+		}
+	}
+
+	pub fn stream_mut_or_default<R>(
+		&self,
+		key: String,
+		work: impl FnOnce(&mut Stream) -> R,
+	) -> Option<R> {
+		let mut state = self.aquire_state_lock();
+
+		let entry = state.entries.entry(key).or_insert_with(|| Entry {
+			value: EntryValue::Stream(Stream::new()),
+			expires_at: None,
+		});
+
+		entry.value.as_stream_mut().map(work)
+	}
 }
 
 pub enum QueueStatus {
@@ -155,12 +190,13 @@ struct Entry {
 
 type QueueSenderList = VecDeque<Sender<String>>;
 
+type EntryList = VecDeque<Box<str>>;
+
 enum EntryValue {
 	List(EntryList),
 	String(String),
+	Stream(Stream),
 }
-
-type EntryList = VecDeque<Box<str>>;
 
 impl EntryValue {
 	fn as_list(&self) -> Option<&EntryList> {
@@ -180,6 +216,13 @@ impl EntryValue {
 	fn as_string(&self) -> Option<&String> {
 		match self {
 			EntryValue::String(value) => Some(value),
+			_ => None,
+		}
+	}
+
+	fn as_stream_mut(&mut self) -> Option<&mut Stream> {
+		match self {
+			EntryValue::Stream(value) => Some(value),
 			_ => None,
 		}
 	}
