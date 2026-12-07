@@ -108,12 +108,17 @@ impl FromStr for StreamIdSpec {
 pub enum StreamQueryIdSpec {
 	Exact(StreamId),
 	AutoSeq(u64),
+	FromStart,
 }
 
 impl FromStr for StreamQueryIdSpec {
 	type Err = ParseStreamIdSpecErr;
 
 	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		if matches!(s, "-") {
+			return Ok(StreamQueryIdSpec::FromStart);
+		};
+
 		let chunks = s.split_once("-");
 
 		let Some((t, s)) = chunks else {
