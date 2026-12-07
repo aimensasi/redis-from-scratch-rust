@@ -1,17 +1,12 @@
-use std::{collections::HashMap, vec::IntoIter};
+use std::vec::IntoIter;
 
 use crate::{
 	resp::encoder::{ErrKind, Reply},
 	store::Store,
-	stream::{InvalidStreamIdErr, StreamField, StreamId, StreamQueryIdSpec},
+	stream::{StreamField, StreamId, StreamQueryIdSpec},
 };
 
 pub struct XRange;
-
-enum XrangeList {
-	Str(String),
-	List(Vec<String>),
-}
 
 impl XRange {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {

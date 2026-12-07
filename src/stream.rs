@@ -1,9 +1,4 @@
-use std::{
-	collections::{BTreeMap, HashMap},
-	fmt::Display,
-	str::FromStr,
-	time::SystemTime,
-};
+use std::{collections::BTreeMap, fmt::Display, str::FromStr, time::SystemTime};
 
 pub type StreamField = Vec<(String, String)>;
 pub type Stream = BTreeMap<StreamId, StreamField>;
