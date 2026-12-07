@@ -20,13 +20,17 @@ impl XRead {
 			None => return Reply::err("Wrong number of argument for 'xread' command"),
 		};
 
-		let Some(entries) = Self::parse_entries(query_entries) else {
+		let Some(entries) = query_entries
+			.into_iter()
+			.map(Self::parse_entries)
+			.collect::<Option<Vec<(String, StreamId)>>>()
+		else {
 			return Reply::err("Failed to parse some of the given ids");
 		};
 
 		let replies = entries
 			.iter()
-			.map(|entry| Self::handle_command(store, &entry.0, &entry.1))
+			.map(|(key, id)| Self::handle_command(store, key, id))
 			.collect();
 
 		Reply::Array(replies)
@@ -50,7 +54,7 @@ impl XRead {
 	}
 
 	fn get_query_entries(args: &mut IntoIter<String>) -> Option<Vec<(String, String)>> {
-		if args.len() % 2 != 0 {
+		if args.len().is_multiple_of(2) {
 			return None;
 		}
 
@@ -61,23 +65,14 @@ impl XRead {
 		Some(keys.into_iter().zip(ids).collect())
 	}
 
-	fn parse_entries(entries: Vec<(String, String)>) -> Option<Vec<(String, StreamId)>> {
-		let mut ids: Vec<(String, StreamId)> = Vec::new();
+	fn parse_entries((key, id): (String, String)) -> Option<(String, StreamId)> {
+		let id = match id.parse::<StreamQueryIdSpec>().ok()? {
+			StreamQueryIdSpec::Exact(id) => id,
+			StreamQueryIdSpec::AutoSeq(t) => StreamId::new(t, 0),
+			StreamQueryIdSpec::FromStart => StreamId::new(0, 0),
+			StreamQueryIdSpec::TillEnd => return None,
+		};
 
-		for entry in entries {
-			let Ok(id) = entry.1.parse::<StreamQueryIdSpec>() else {
-				return None;
-			};
-			let id = match id {
-				StreamQueryIdSpec::Exact(id) => id,
-				StreamQueryIdSpec::AutoSeq(t) => StreamId::new(t, 0),
-				StreamQueryIdSpec::FromStart => StreamId::new(0, 0),
-				StreamQueryIdSpec::TillEnd => return None,
-			};
-
-			ids.push((entry.0, id));
-		}
-
-		Some(ids)
+		Some((key, id))
 	}
 }
