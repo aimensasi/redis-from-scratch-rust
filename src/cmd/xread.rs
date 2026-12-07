@@ -54,7 +54,7 @@ impl XRead {
 	}
 
 	fn get_query_entries(args: &mut IntoIter<String>) -> Option<Vec<(String, String)>> {
-		if args.len().is_multiple_of(2) {
+		if !args.len().is_multiple_of(2) {
 			return None;
 		}
 
