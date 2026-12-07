@@ -33,7 +33,10 @@ impl XRead {
 				};
 
 				let range = stream.range((Excluded(start), Unbounded));
-				Reply::Array(range.map(stream_reply).collect())
+				Reply::Array(vec![
+					Reply::Bulk(start.to_string()),
+					Reply::Array(range.map(stream_reply).collect()),
+				])
 			})
 			.unwrap_or_else(|| {
 				Reply::Error(
