@@ -14,8 +14,9 @@ pub struct XRead;
 
 impl XRead {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
+		let _ = args.next();
 		let (Some(key), Some(id)) = (args.next(), args.next()) else {
-			return Reply::err("wrong number of arguments for 'xadd' command");
+			return Reply::err("wrong number of arguments for 'xread' command");
 		};
 
 		let Ok(id) = id.parse::<StreamQueryIdSpec>() else {
