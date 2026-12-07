@@ -109,6 +109,7 @@ pub enum StreamQueryIdSpec {
 	Exact(StreamId),
 	AutoSeq(u64),
 	FromStart,
+	TillEnd,
 }
 
 impl FromStr for StreamQueryIdSpec {
@@ -117,6 +118,10 @@ impl FromStr for StreamQueryIdSpec {
 	fn from_str(s: &str) -> Result<Self, Self::Err> {
 		if matches!(s, "-") {
 			return Ok(StreamQueryIdSpec::FromStart);
+		};
+
+		if matches!(s, "+") {
+			return Ok(StreamQueryIdSpec::TillEnd);
 		};
 
 		let chunks = s.split_once("-");
