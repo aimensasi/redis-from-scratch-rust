@@ -34,7 +34,7 @@ impl XRead {
 
 				let range = stream.range((Excluded(start), Unbounded));
 				Reply::Array(vec![
-					Reply::Bulk(start.to_string()),
+					Reply::Bulk(key.clone()),
 					Reply::Array(range.map(stream_reply).collect()),
 				])
 			})
