@@ -1,9 +1,10 @@
 use std::vec::IntoIter;
 
 use crate::{
+	cmd::stream_reply::stream_reply,
 	resp::encoder::{ErrKind, Reply},
 	store::Store,
-	stream::{StreamField, StreamId, StreamQueryIdSpec},
+	stream::{StreamId, StreamQueryIdSpec},
 };
 
 pub struct XRange;
@@ -38,7 +39,7 @@ impl XRange {
 				};
 
 				let range = stream.range(start..=end);
-				Reply::Array(range.map(Self::entry_reply).collect())
+				Reply::Array(range.map(stream_reply).collect())
 			})
 			.unwrap_or_else(|| {
 				Reply::Error(
@@ -46,14 +47,5 @@ impl XRange {
 					"Operation against a key holding the wrong kind of value.".into(),
 				)
 			})
-	}
-
-	fn entry_reply((id, payload): (&StreamId, &StreamField)) -> Reply {
-		let pairs = payload
-			.iter()
-			.flat_map(|(key, val)| [Reply::Bulk(key.clone()), Reply::Bulk(val.clone())])
-			.collect();
-
-		Reply::Array(vec![Reply::Bulk(id.to_string()), Reply::Array(pairs)])
 	}
 }

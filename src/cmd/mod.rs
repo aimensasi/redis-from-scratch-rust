@@ -26,9 +26,11 @@ mod lrange;
 mod ping;
 mod push;
 mod set;
+mod stream_reply;
 mod type_cmd;
 mod xadd;
 mod xrange;
+mod xread;
 
 pub struct Command;
 
@@ -54,6 +56,7 @@ impl Command {
 			"type" => TypeCmd::run(store, &mut args),
 			"xadd" => Xadd::run(store, &mut args),
 			"xrange" => XRange::run(store, &mut args),
+			"xread" => XRange::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}
