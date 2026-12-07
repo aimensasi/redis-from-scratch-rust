@@ -12,6 +12,7 @@ use crate::{
 		type_cmd::TypeCmd,
 		xadd::Xadd,
 		xrange::XRange,
+		xread::XRead,
 	},
 	resp::encoder::Reply,
 	store::Store,
@@ -56,7 +57,7 @@ impl Command {
 			"type" => TypeCmd::run(store, &mut args),
 			"xadd" => Xadd::run(store, &mut args),
 			"xrange" => XRange::run(store, &mut args),
-			"xread" => XRange::run(store, &mut args),
+			"xread" => XRead::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}

@@ -7,12 +7,12 @@ use crate::{
 	cmd::stream_reply::stream_reply,
 	resp::encoder::{ErrKind, Reply},
 	store::Store,
-	stream::{StreamField, StreamId, StreamQueryIdSpec},
+	stream::{StreamId, StreamQueryIdSpec},
 };
 
-pub struct XRange;
+pub struct XRead;
 
-impl XRange {
+impl XRead {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
 		let (Some(key), Some(id)) = (args.next(), args.next()) else {
 			return Reply::err("wrong number of arguments for 'xadd' command");
