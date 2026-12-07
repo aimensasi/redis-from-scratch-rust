@@ -141,6 +141,12 @@ impl Store {
 
 		entry.value.as_stream_mut().map(work)
 	}
+
+	pub fn stream<R>(&self, key: &str, work: impl FnOnce(&Stream) -> R) -> Option<R> {
+		let state = self.aquire_state_lock();
+
+		state.entries.get(key)?.value.as_stream().map(work)
+	}
 }
 
 pub enum QueueStatus {
@@ -221,6 +227,13 @@ impl EntryValue {
 	}
 
 	fn as_stream_mut(&mut self) -> Option<&mut Stream> {
+		match self {
+			EntryValue::Stream(value) => Some(value),
+			_ => None,
+		}
+	}
+
+	fn as_stream(&self) -> Option<&Stream> {
 		match self {
 			EntryValue::Stream(value) => Some(value),
 			_ => None,

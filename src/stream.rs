@@ -5,13 +5,13 @@ use std::{
 	time::SystemTime,
 };
 
-pub type StreamField = HashMap<String, String>;
+pub type StreamField = Vec<(String, String)>;
 pub type Stream = BTreeMap<StreamId, StreamField>;
 
 #[derive(PartialEq, PartialOrd, Eq, Ord, Clone, Copy)]
 pub struct StreamId {
 	timestamp: u64,
-	seq: u64,
+	pub seq: u64,
 }
 
 pub enum InvalidStreamIdErr {
@@ -20,6 +20,13 @@ pub enum InvalidStreamIdErr {
 }
 
 impl StreamId {
+	pub fn new(t: u64, s: u64) -> Self {
+		StreamId {
+			timestamp: t,
+			seq: s,
+		}
+	}
+
 	pub fn validate(&self, prev: Option<&Self>) -> Result<(), InvalidStreamIdErr> {
 		if self.timestamp == 0 && self.seq == 0 {
 			return Err(InvalidStreamIdErr::Zero);
@@ -36,10 +43,6 @@ impl Display for StreamId {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
 		write!(f, "{}-{}", self.timestamp, self.seq)
 	}
-}
-
-pub enum ParseStreamIdSpecErr {
-	Invalid,
 }
 
 pub enum StreamIdSpec {
@@ -80,6 +83,11 @@ impl StreamIdSpec {
 	}
 }
 
+#[derive(Debug)]
+pub enum ParseStreamIdSpecErr {
+	Invalid,
+}
+
 impl FromStr for StreamIdSpec {
 	type Err = ParseStreamIdSpecErr;
 	fn from_str(id: &str) -> Result<Self, Self::Err> {
@@ -87,11 +95,6 @@ impl FromStr for StreamIdSpec {
 			return Ok(StreamIdSpec::Auto);
 		}
 
-		let to_u64 = |val: &str| {
-			val
-				.parse::<u64>()
-				.map_err(|_| ParseStreamIdSpecErr::Invalid)
-		};
 		let Some((timestamp, seq)) = id.split_once('-') else {
 			return Err(ParseStreamIdSpecErr::Invalid);
 		};
@@ -105,4 +108,34 @@ impl FromStr for StreamIdSpec {
 			})),
 		}
 	}
+}
+
+pub enum StreamQueryIdSpec {
+	Exact(StreamId),
+	AutoSeq(u64),
+}
+
+impl FromStr for StreamQueryIdSpec {
+	type Err = ParseStreamIdSpecErr;
+
+	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		let chunks = s.split_once("-");
+
+		let Some((t, s)) = chunks else {
+			return match to_u64(s) {
+				Ok(val) => Ok(StreamQueryIdSpec::AutoSeq(val)),
+				Err(e) => Err(e),
+			};
+		};
+
+		let (Ok(t), Ok(s)) = (to_u64(t), to_u64(s)) else {
+			return Err(ParseStreamIdSpecErr::Invalid);
+		};
+
+		Ok(StreamQueryIdSpec::Exact(StreamId::new(t, s)))
+	}
+}
+
+fn to_u64(s: &str) -> Result<u64, ParseStreamIdSpecErr> {
+	s.parse::<u64>().map_err(|_| ParseStreamIdSpecErr::Invalid)
 }

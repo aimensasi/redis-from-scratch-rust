@@ -11,6 +11,7 @@ use crate::{
 		set::Set,
 		type_cmd::TypeCmd,
 		xadd::Xadd,
+		xrange::XRange,
 	},
 	resp::encoder::Reply,
 	store::Store,
@@ -27,6 +28,7 @@ mod push;
 mod set;
 mod type_cmd;
 mod xadd;
+mod xrange;
 
 pub struct Command;
 
@@ -51,6 +53,7 @@ impl Command {
 			"blpop" => BlPop::run(store, &mut args),
 			"type" => TypeCmd::run(store, &mut args),
 			"xadd" => Xadd::run(store, &mut args),
+			"xrange" => XRange::run(store, &mut args),
 			_ => Reply::err(format!("unknown command {}", command)),
 		}
 	}

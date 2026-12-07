@@ -1,4 +1,4 @@
-use std::{collections::HashMap, vec::IntoIter};
+use std::vec::IntoIter;
 
 use crate::{
 	resp::encoder::{ErrKind, Reply},
@@ -50,13 +50,13 @@ impl Xadd {
 	}
 
 	fn generate_payload(args: &mut IntoIter<String>) -> Result<StreamField, Reply> {
-		let mut data: StreamField = HashMap::new();
+		let mut data: StreamField = Vec::new();
 		while let Some(key_pair) = args.next() {
 			let Some(val_pair) = args.next() else {
 				return Err(Reply::err("wrong number of argument for 'xadd' command"));
 			};
 
-			data.insert(key_pair, val_pair);
+			data.push((key_pair, val_pair));
 		}
 
 		Ok(data)
