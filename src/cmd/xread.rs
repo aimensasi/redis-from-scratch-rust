@@ -66,7 +66,7 @@ impl XRead {
 		keyword: Option<String>,
 		args: &mut IntoIter<String>,
 	) -> Result<Option<u64>, ParseIntError> {
-		if keyword.is_none() || keyword.is_some_and(|k| k.eq_ignore_ascii_case("BLOCK")) {
+		if keyword.is_none() || keyword.is_some_and(|k| !k.eq_ignore_ascii_case("BLOCK")) {
 			return Ok(None);
 		}
 
