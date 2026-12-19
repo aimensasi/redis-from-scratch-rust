@@ -1,5 +1,5 @@
 use std::{
-	num::ParseFloatError,
+	num::ParseIntError,
 	ops::Bound::{Excluded, Unbounded},
 	vec::IntoIter,
 };
@@ -58,14 +58,14 @@ impl XRead {
 	fn get_blocking_timeout_if_any(
 		keyword: Option<String>,
 		args: &mut IntoIter<String>,
-	) -> Result<Option<f64>, ParseFloatError> {
+	) -> Result<Option<u64>, ParseIntError> {
 		if keyword.is_none() || keyword.is_some_and(|k| k != "BLOCK") {
 			return Ok(None);
 		}
 
 		args
 			.next()
-			.map_or_else(|| Ok(Some(0.0)), |t| t.parse::<f64>().map(Some))
+			.map_or_else(|| Ok(Some(0)), |t| t.parse::<u64>().map(Some))
 	}
 
 	fn handle_command(store: &Store, key: &str, id: &StreamId) -> Reply {
@@ -85,7 +85,7 @@ impl XRead {
 			})
 	}
 
-	fn handle_blocking_command(store: &Store, key: &str, id: &StreamId, timeout: f64) -> Reply {
+	fn handle_blocking_command(store: &Store, key: &str, id: &StreamId, timeout: u64) -> Reply {
 		let outcome = store.stream_or_wait(key, Some(timeout), |stream| {
 			let replies: Vec<Reply> = stream
 				.range((Excluded(id), Unbounded))

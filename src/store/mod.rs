@@ -170,7 +170,7 @@ impl Store {
 	pub fn stream_or_wait<R>(
 		&self,
 		key: &str,
-		timeout: Option<f64>,
+		timeout: Option<u64>,
 		mut work: impl FnMut(&Stream) -> Option<R>,
 	) -> StreamWaiterStatus<R> {
 		let state = self.aquire_state_lock();
@@ -194,14 +194,16 @@ impl Store {
 		&self,
 		mut state: MutexGuard<'_, State>,
 		key: &str,
-		timeout: Option<f64>,
+		timeout: Option<u64>,
 		work: impl FnMut(&Stream) -> Option<R>,
 	) -> StreamWaiterStatus<R> {
 		let receiver = state.stream_waiters.register(key.to_string());
 		drop(state);
 
 		let is_success = match timeout {
-			Some(timeout) => receiver.recv_timeout(Duration::from_secs_f64(t)).is_ok(),
+			Some(timeout) => receiver
+				.recv_timeout(Duration::from_millis(timeout))
+				.is_ok(),
 			None => receiver.recv().is_ok(),
 		};
 
