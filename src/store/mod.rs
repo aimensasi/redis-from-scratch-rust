@@ -201,10 +201,10 @@ impl Store {
 		drop(state);
 
 		let is_success = match timeout {
-			Some(timeout) => receiver
+			Some(timeout) if timeout > 0 => receiver
 				.recv_timeout(Duration::from_millis(timeout))
 				.is_ok(),
-			None => receiver.recv().is_ok(),
+			_ => receiver.recv().is_ok(),
 		};
 
 		if !is_success {
