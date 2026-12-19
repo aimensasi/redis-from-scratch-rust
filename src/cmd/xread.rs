@@ -17,14 +17,18 @@ impl XRead {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
 		let keyword = args.next();
 
+		println!("Debug Remaining Artgs {:?}", args);
 		let Ok(timeout) = Self::get_blocking_timeout_if_any(keyword, args) else {
 			return Reply::err("Unable to parse timeout for 'xread' command");
 		};
 
+		println!("Debug Remaining Artgs {:?}", args);
 		// if it's blocking skip the STREAMS keyword
 		if timeout.is_some() {
 			args.next();
 		}
+
+		println!("Debug Remaining Artgs {:?}", args);
 
 		// check if is a blocking request
 		// if blocking get the timeout param
