@@ -1,4 +1,5 @@
 use std::{
+	num::ParseFloatError,
 	ops::Bound::{Excluded, Unbounded},
 	vec::IntoIter,
 };
@@ -14,7 +15,22 @@ pub struct XRead;
 
 impl XRead {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
-		let _ = args.next();
+		let keyword = args.next();
+
+		let Ok(timeout) = Self::get_blocking_timeout_if_any(keyword, args) else {
+			return Reply::err("Unable to parse timeout for 'xread' command");
+		};
+
+		// if it's blocking skip the STREAMS keyword
+		if timeout.is_some() {
+			args.next();
+		}
+
+		// check if is a blocking request
+		// if blocking get the timeout param
+		// 	skip the Stream keyword
+		//  get the query entries
+		// then process the request in blocking or none blocking way based on the result
 
 		if !args.len().is_multiple_of(2) {
 			return Reply::err("Wrong number of argument for 'xread' command");
@@ -30,15 +46,48 @@ impl XRead {
 
 		let replies = entries
 			.iter()
-			.map(|(key, id)| Self::handle_command(store, key, id))
+			.map(|(key, id)| match timeout {
+				Some(timeout) => Self::handle_blocking_command(store, key, id, timeout),
+				None => Self::handle_command(store, key, id),
+			})
 			.collect();
 
 		Reply::Array(replies)
 	}
 
+	fn get_blocking_timeout_if_any(
+		keyword: Option<String>,
+		args: &mut IntoIter<String>,
+	) -> Result<Option<f64>, ParseFloatError> {
+		if keyword.is_none() || keyword.is_some_and(|k| k != "BLOCK") {
+			return Ok(None);
+		}
+
+		args
+			.next()
+			.map_or_else(|| Ok(Some(0.0)), |t| t.parse::<f64>().map(Some))
+	}
+
 	fn handle_command(store: &Store, key: &str, id: &StreamId) -> Reply {
 		store
 			.stream(key, |stream| {
+				let range = stream.range((Excluded(id), Unbounded));
+				Reply::Array(vec![
+					Reply::Bulk(key.to_string()),
+					Reply::Array(range.map(stream_reply).collect()),
+				])
+			})
+			.unwrap_or_else(|| {
+				Reply::Error(
+					ErrKind::WrongType,
+					"Operation against a key holding the wrong kind of value.".into(),
+				)
+			})
+	}
+
+	fn handle_blocking_command(store: &Store, key: &str, id: &StreamId, timeout: f64) -> Reply {
+		store
+			.stream_or_wait(key, Some(timeout), |stream| {
 				let range = stream.range((Excluded(id), Unbounded));
 				Reply::Array(vec![
 					Reply::Bulk(key.to_string()),
