@@ -17,18 +17,14 @@ impl XRead {
 	pub fn run(store: &Store, args: &mut IntoIter<String>) -> Reply {
 		let keyword = args.next();
 
-		println!("Debug Remaining Artgs {:?}", args);
 		let Ok(timeout) = Self::get_blocking_timeout_if_any(keyword, args) else {
 			return Reply::err("Unable to parse timeout for 'xread' command");
 		};
 
-		println!("Debug Remaining Artgs {:?}", args);
 		// if it's blocking skip the STREAMS keyword
 		if timeout.is_some() {
 			args.next();
 		}
-
-		println!("Debug Remaining Artgs {:?}", args);
 
 		// check if is a blocking request
 		// if blocking get the timeout param
@@ -48,15 +44,29 @@ impl XRead {
 			return Reply::err("Failed to parse some of the given ids");
 		};
 
-		let replies = entries
-			.iter()
-			.map(|(key, id)| match timeout {
-				Some(timeout) => Self::handle_blocking_command(store, key, id, timeout),
-				None => Self::handle_command(store, key, id),
-			})
-			.collect();
+		match timeout {
+			Some(timeout) => {
+				let replies: Vec<_> = entries
+					.iter()
+					.map(|(key, id)| Self::handle_blocking_command(store, key, id, timeout))
+					.filter(|value| !matches!(value, Reply::NullArray))
+					.collect();
 
-		Reply::Array(replies)
+				if replies.is_empty() {
+					return Reply::NullArray;
+				};
+
+				Reply::Array(replies)
+			}
+			None => {
+				let replies = entries
+					.iter()
+					.map(|(key, id)| Self::handle_command(store, key, id))
+					.collect();
+
+				Reply::Array(replies)
+			}
+		}
 	}
 
 	fn get_blocking_timeout_if_any(
