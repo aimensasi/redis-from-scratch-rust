@@ -63,10 +63,8 @@ src/
   cmd/            one file per command
   store/          shared state, entries, blocked-client registry
   stream.rs       stream IDs and the stream data model
-docs/             notes written along the way
 ```
 
 ## What's next
 
-Replication (leader and follower), then on to other projects. The plan is in
-[docs/roadmap.md](docs/roadmap.md).
+Replication (leader and follower), then on to other projects.
