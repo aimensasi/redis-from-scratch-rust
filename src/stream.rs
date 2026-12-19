@@ -108,6 +108,7 @@ impl FromStr for StreamIdSpec {
 pub enum StreamQueryIdSpec {
 	Exact(StreamId),
 	AutoSeq(u64),
+	Max,
 	FromStart,
 	TillEnd,
 }
@@ -116,6 +117,10 @@ impl FromStr for StreamQueryIdSpec {
 	type Err = ParseStreamIdSpecErr;
 
 	fn from_str(s: &str) -> Result<Self, Self::Err> {
+		if matches!(s, "$") {
+			return Ok(StreamQueryIdSpec::Max);
+		};
+
 		if matches!(s, "-") {
 			return Ok(StreamQueryIdSpec::FromStart);
 		};

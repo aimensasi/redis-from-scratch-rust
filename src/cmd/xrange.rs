@@ -28,14 +28,18 @@ impl XRange {
 					StreamQueryIdSpec::Exact(id) => id,
 					StreamQueryIdSpec::AutoSeq(t) => StreamId::new(t, 0),
 					StreamQueryIdSpec::FromStart => StreamId::new(0, 0),
-					StreamQueryIdSpec::TillEnd => return Reply::err("Invalid id format for end"),
+					StreamQueryIdSpec::TillEnd | StreamQueryIdSpec::Max => {
+						return Reply::err("Invalid id format for end");
+					}
 				};
 
 				let end = match end {
 					StreamQueryIdSpec::Exact(id) => id,
 					StreamQueryIdSpec::AutoSeq(t) => StreamId::new(t, u64::MAX),
 					StreamQueryIdSpec::TillEnd => StreamId::new(u64::MAX, u64::MAX),
-					StreamQueryIdSpec::FromStart => return Reply::err("Invalid id format for end"),
+					StreamQueryIdSpec::FromStart | StreamQueryIdSpec::Max => {
+						return Reply::err("Invalid id format for end");
+					}
 				};
 
 				let range = stream.range(start..=end);

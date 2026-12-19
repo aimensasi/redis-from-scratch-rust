@@ -32,7 +32,7 @@ impl XRead {
 
 		let Some(entries) = Self::get_query_entries(args)
 			.into_iter()
-			.map(Self::parse_entries)
+			.map(|entry| Self::parse_entries(store, entry))
 			.collect::<Option<Vec<(String, StreamId)>>>()
 		else {
 			return Reply::err("Failed to parse some of the given ids");
@@ -132,11 +132,19 @@ impl XRead {
 		keys.into_iter().zip(ids).collect()
 	}
 
-	fn parse_entries((key, id): (String, String)) -> Option<(String, StreamId)> {
+	fn parse_entries(store: &Store, (key, id): (String, String)) -> Option<(String, StreamId)> {
 		let id = match id.parse::<StreamQueryIdSpec>().ok()? {
 			StreamQueryIdSpec::Exact(id) => id,
 			StreamQueryIdSpec::AutoSeq(t) => StreamId::new(t, 0),
 			StreamQueryIdSpec::FromStart => StreamId::new(0, 0),
+			StreamQueryIdSpec::Max => {
+				let latest = store.stream(&key, |stream| stream.keys().next_back().copied());
+
+				match latest {
+					Some(Some(id)) => id,
+					_ => StreamId::new(0, 0),
+				}
+			}
 			StreamQueryIdSpec::TillEnd => return None,
 		};
 
