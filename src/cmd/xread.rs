@@ -26,12 +26,6 @@ impl XRead {
 			args.next();
 		}
 
-		// check if is a blocking request
-		// if blocking get the timeout param
-		// 	skip the Stream keyword
-		//  get the query entries
-		// then process the request in blocking or none blocking way based on the result
-
 		if !args.len().is_multiple_of(2) {
 			return Reply::err("Wrong number of argument for 'xread' command");
 		}
@@ -48,8 +42,7 @@ impl XRead {
 			Some(timeout) => {
 				let replies: Vec<_> = entries
 					.iter()
-					.map(|(key, id)| Self::handle_blocking_command(store, key, id, timeout))
-					.filter(|value| !matches!(value, Reply::NullArray))
+					.filter_map(|(key, id)| Self::handle_blocking_command(store, key, id, timeout))
 					.collect();
 
 				if replies.is_empty() {
@@ -73,7 +66,7 @@ impl XRead {
 		keyword: Option<String>,
 		args: &mut IntoIter<String>,
 	) -> Result<Option<u64>, ParseIntError> {
-		if keyword.is_none() || keyword.is_some_and(|k| k.to_uppercase() != "BLOCK") {
+		if keyword.is_none() || keyword.is_some_and(|k| k.eq_ignore_ascii_case("BLOCK")) {
 			return Ok(None);
 		}
 
@@ -99,7 +92,12 @@ impl XRead {
 			})
 	}
 
-	fn handle_blocking_command(store: &Store, key: &str, id: &StreamId, timeout: u64) -> Reply {
+	fn handle_blocking_command(
+		store: &Store,
+		key: &str,
+		id: &StreamId,
+		timeout: u64,
+	) -> Option<Reply> {
 		let outcome = store.stream_or_wait(key, Some(timeout), |stream| {
 			let replies: Vec<Reply> = stream
 				.range((Excluded(id), Unbounded))
@@ -117,11 +115,12 @@ impl XRead {
 		});
 
 		match outcome {
-			StreamWaiterStatus::Ready(value) => value,
-			StreamWaiterStatus::TimeoutError => Reply::NullArray,
-			StreamWaiterStatus::WrongType => {
-				Reply::Error(ErrKind::WrongType, "Wrong type for key stream".into())
-			}
+			StreamWaiterStatus::Ready(value) => Some(value),
+			StreamWaiterStatus::TimeoutError => None,
+			StreamWaiterStatus::WrongType => Some(Reply::Error(
+				ErrKind::WrongType,
+				"Wrong type for key stream".into(),
+			)),
 		}
 	}
 
