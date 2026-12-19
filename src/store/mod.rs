@@ -23,11 +23,17 @@ struct State {
 	stream_waiters: Waiter<()>,
 }
 
-pub enum QueueStatus {
+pub enum ListWaiterStatus {
 	Ready(String),
 	Waiting(Receiver<String>),
 	Null,
 	Empty,
+}
+
+pub enum StreamWaiterStatus<R> {
+	Ready(R),
+	TimeoutError,
+	WrongType,
 }
 
 impl Store {
@@ -100,24 +106,24 @@ impl Store {
 		Some(result)
 	}
 
-	pub fn pop_front_or_wait(&self, key: String) -> QueueStatus {
+	pub fn pop_front_or_wait(&self, key: String) -> ListWaiterStatus {
 		let mut state = self.aquire_state_lock();
 		let entry = state.entries.get_mut(key.as_str());
 
 		let status = match entry.map(Entry::value_mut) {
 			Some(EntryValue::List(list)) if !list.is_empty() => {
-				QueueStatus::Ready(list.pop_front().unwrap().to_string())
+				ListWaiterStatus::Ready(list.pop_front().unwrap().to_string())
 			}
-			Some(EntryValue::String(_) | EntryValue::Stream(_)) => QueueStatus::Null,
-			_ => QueueStatus::Empty,
+			Some(EntryValue::String(_) | EntryValue::Stream(_)) => ListWaiterStatus::Null,
+			_ => ListWaiterStatus::Empty,
 		};
 
-		if !matches!(status, QueueStatus::Empty) {
+		if !matches!(status, ListWaiterStatus::Empty) {
 			return status;
 		}
 
 		let receiver = state.list_waiters.register(key);
-		QueueStatus::Waiting(receiver)
+		ListWaiterStatus::Waiting(receiver)
 	}
 
 	pub fn get_stored_type(&self, key: &str) -> Option<String> {
@@ -165,24 +171,45 @@ impl Store {
 		&self,
 		key: &str,
 		timeout: Option<f64>,
-		mut work: impl FnMut(&Stream) -> R,
-	) -> Option<R> {
-		let mut state = self.aquire_state_lock();
-		let entry = state.entries.get(key)?.value().as_stream();
+		mut work: impl FnMut(&Stream) -> Option<R>,
+	) -> StreamWaiterStatus<R> {
+		let state = self.aquire_state_lock();
 
-		match entry {
-			Some(stream) if !stream.is_empty() => Some(work(stream)),
-			_ => {
-				let receiver = state.stream_waiters.register(key.to_string());
-				drop(state);
-				match timeout {
-					Some(t) => receiver.recv_timeout(Duration::from_secs_f64(t)).ok(),
-					None => receiver.recv().ok(),
-				};
+		let Some(entry) = state.entries.get(key) else {
+			return self.wait_for_stream(state, key, timeout, work);
+		};
 
-				self.stream_or_wait(key, timeout, work)
-			}
+		let Some(stream) = entry.value().as_stream() else {
+			return StreamWaiterStatus::WrongType; // need to throw an error for wrong type
+		};
+
+		if let Some(result) = work(stream) {
+			return StreamWaiterStatus::Ready(result);
 		}
+
+		self.wait_for_stream(state, key, timeout, work)
+	}
+
+	fn wait_for_stream<R>(
+		&self,
+		mut state: MutexGuard<'_, State>,
+		key: &str,
+		timeout: Option<f64>,
+		work: impl FnMut(&Stream) -> Option<R>,
+	) -> StreamWaiterStatus<R> {
+		let receiver = state.stream_waiters.register(key.to_string());
+		drop(state);
+
+		let is_success = match timeout {
+			Some(timeout) => receiver.recv_timeout(Duration::from_secs_f64(t)).is_ok(),
+			None => receiver.recv().is_ok(),
+		};
+
+		if !is_success {
+			return StreamWaiterStatus::TimeoutError;
+		}
+
+		self.stream_or_wait(key, timeout, work)
 	}
 }
 

@@ -2,7 +2,7 @@ use std::{time::Duration, vec::IntoIter};
 
 use crate::{
 	resp::encoder::Reply,
-	store::{QueueStatus, Store},
+	store::{ListWaiterStatus, Store},
 };
 
 pub struct BlPop;
@@ -21,8 +21,8 @@ impl BlPop {
 		};
 
 		let reply = match store.pop_front_or_wait(key.clone()) {
-			QueueStatus::Ready(value) => Some(value),
-			QueueStatus::Waiting(receiver) => {
+			ListWaiterStatus::Ready(value) => Some(value),
+			ListWaiterStatus::Waiting(receiver) => {
 				if timeout > 0.0 {
 					receiver.recv_timeout(Duration::from_secs_f64(timeout)).ok()
 				} else {

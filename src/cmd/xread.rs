@@ -7,7 +7,7 @@ use std::{
 use crate::{
 	cmd::stream_reply::stream_reply,
 	resp::encoder::{ErrKind, Reply},
-	store::Store,
+	store::{Store, StreamWaiterStatus},
 	stream::{StreamId, StreamQueryIdSpec},
 };
 
@@ -86,20 +86,29 @@ impl XRead {
 	}
 
 	fn handle_blocking_command(store: &Store, key: &str, id: &StreamId, timeout: f64) -> Reply {
-		store
-			.stream_or_wait(key, Some(timeout), |stream| {
-				let range = stream.range((Excluded(id), Unbounded));
-				Reply::Array(vec![
-					Reply::Bulk(key.to_string()),
-					Reply::Array(range.map(stream_reply).collect()),
-				])
-			})
-			.unwrap_or_else(|| {
-				Reply::Error(
-					ErrKind::WrongType,
-					"Operation against a key holding the wrong kind of value.".into(),
-				)
-			})
+		let outcome = store.stream_or_wait(key, Some(timeout), |stream| {
+			let replies: Vec<Reply> = stream
+				.range((Excluded(id), Unbounded))
+				.map(stream_reply)
+				.collect();
+
+			if replies.is_empty() {
+				return None;
+			}
+
+			Some(Reply::Array(vec![
+				Reply::Bulk(key.to_string()),
+				Reply::Array(replies),
+			]))
+		});
+
+		match outcome {
+			StreamWaiterStatus::Ready(value) => value,
+			StreamWaiterStatus::TimeoutError => Reply::NullArray,
+			StreamWaiterStatus::WrongType => {
+				Reply::Error(ErrKind::WrongType, "Wrong type for key stream".into())
+			}
+		}
 	}
 
 	fn get_query_entries(args: &mut IntoIter<String>) -> Vec<(String, String)> {
