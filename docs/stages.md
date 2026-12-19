@@ -19,7 +19,7 @@ Transactions** (`WATCH` works together with `MULTI`/`EXEC`).
 
 Mark a stage done by changing its first column to ✅.
 
-**Next up:** Lists 10, `ec3` (BLPOP).
+**Next up:** Replication (section 5). Streams is complete. What comes after Redis is in [roadmap.md](roadmap.md).
 
 ## 1. Lists
 
